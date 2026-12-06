@@ -15,6 +15,7 @@ import ConciliacaoPage from './ConciliacaoPage'
 import LivroCaixaPage from './LivroCaixaPage'
 import FornecedoresPage from './FornecedoresPage'
 import PorClientePage from './PorClientePage'
+import ExtratoContaPage from './ExtratoContaPage'
 
 // Página única de Financeiro, com abas internas — mesmo padrão do
 // Financeiro.jsx do UidCore (1 item de menu, navegação por aba em vez
@@ -50,8 +51,13 @@ export default function FinanceiroPage() {
   const location = useLocation()
   const navigate = useNavigate()
 
-  const abaAtiva = ABAS.find(a => a.path === location.pathname) || ABAS[0]
-  const Conteudo = abaAtiva.Componente
+  // Extrato de uma conta (/sistema/financeiro/contas/:id/extrato) é sub-tela
+  // de Contas Bancárias: mantém essa aba marcada e troca só o conteúdo.
+  const ehExtrato = /^\/sistema\/financeiro\/contas\/\d+\/extrato\/?$/.test(location.pathname)
+  const abaAtiva = ehExtrato
+    ? ABAS.find(a => a.path === '/sistema/financeiro/contas')
+    : (ABAS.find(a => a.path === location.pathname) || ABAS[0])
+  const Conteudo = ehExtrato ? ExtratoContaPage : abaAtiva.Componente
 
   return (
     <SistemaLayout>

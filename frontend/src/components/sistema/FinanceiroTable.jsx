@@ -200,3 +200,32 @@ export function ModalConfirmar({ config, onClose }) {
     </div>
   )
 }
+
+// Paginação no cliente — usada quando a tela já recebe a lista inteira do
+// backend (ex: Livro Caixa, que roda com pagination_class=None porque o
+// Fluxo de Caixa precisa de tudo) mas renderizar centenas de linhas de uma
+// vez fica pesado. `paginar` corta a página; `Paginacao` é a barra.
+export const paginar = (lista, pagina, porPagina) =>
+  lista.slice((pagina - 1) * porPagina, pagina * porPagina)
+
+export function Paginacao({ pagina, total, porPagina, onChange }) {
+  const totalPaginas = Math.max(1, Math.ceil(total / porPagina))
+  if (total <= porPagina) return null
+  const ini = (pagina - 1) * porPagina + 1
+  const fim = Math.min(pagina * porPagina, total)
+  const btn = (desab) => ({
+    background: 'rgba(255,255,255,0.06)', color: desab ? '#4b4b6a' : '#a78bca', border: 'none',
+    borderRadius: 8, padding: '6px 12px', fontSize: 13, cursor: desab ? 'default' : 'pointer',
+  })
+  const ir = (p) => { onChange(p); window.scrollTo({ top: 0, behavior: 'smooth' }) }
+  return (
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '14px 0' }}>
+      <span style={{ fontSize: 12, color: '#6b6b8a' }}>{ini}–{fim} de {total}</span>
+      <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+        <button style={btn(pagina <= 1)} disabled={pagina <= 1} onClick={() => ir(pagina - 1)}>← Anterior</button>
+        <span style={{ fontSize: 12, color: '#a78bca', padding: '0 6px' }}>{pagina} / {totalPaginas}</span>
+        <button style={btn(pagina >= totalPaginas)} disabled={pagina >= totalPaginas} onClick={() => ir(pagina + 1)}>Próxima →</button>
+      </div>
+    </div>
+  )
+}

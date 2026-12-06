@@ -92,6 +92,7 @@ export default function App() {
           <Route path="/sistema/financeiro/fornecedores" element={<PrivateRoute perfisPermitidos={FIN}><FinanceiroPage /></PrivateRoute>} />
           <Route path="/sistema/financeiro/aportes" element={<PrivateRoute perfisPermitidos={FIN_LEITURA}><FinanceiroPage /></PrivateRoute>} />
           <Route path="/sistema/financeiro/contas" element={<PrivateRoute perfisPermitidos={FIN}><FinanceiroPage /></PrivateRoute>} />
+          <Route path="/sistema/financeiro/contas/:id/extrato" element={<PrivateRoute perfisPermitidos={FIN_LEITURA}><FinanceiroPage /></PrivateRoute>} />
           <Route path="/sistema/financeiro/livro-caixa" element={<PrivateRoute perfisPermitidos={FIN_LEITURA}><FinanceiroPage /></PrivateRoute>} />
           <Route path="/sistema/financeiro/conciliacao" element={<PrivateRoute perfisPermitidos={FIN}><FinanceiroPage /></PrivateRoute>} />
           <Route path="/sistema/financeiro/fluxo-caixa" element={<PrivateRoute perfisPermitidos={FIN_LEITURA}><FinanceiroPage /></PrivateRoute>} />

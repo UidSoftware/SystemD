@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { FinanceiroTable, inputStyle, Spinner, Vazio, ModalBase, BotoesModal, formatMoeda, ModalConfirmar } from '../../../components/sistema/FinanceiroTable'
 import { financeiroApi } from '../../../services/financeiroApi'
 
@@ -11,6 +12,7 @@ const btnTransf    = { background: 'rgba(16,185,129,0.15)', color: '#10b981', bo
 const btnDesativar = { background: 'rgba(239,68,68,0.12)',  color: '#f87171', border: 'none', borderRadius: 8, padding: '5px 10px', fontSize: 12, cursor: 'pointer' }
 
 export default function ContasPage() {
+  const navigate = useNavigate()
   const [dados, setDados]               = useState([])
   const [carregando, setCarregando]     = useState(true)
   const [modal, setModal]               = useState(false)
@@ -130,13 +132,19 @@ export default function ContasPage() {
               const saldo = saldos[conta.id]
               const corSaldo = saldo != null ? (Number(saldo) >= 0 ? '#10b981' : '#f87171') : '#a78bca'
               return (
-                <div key={conta.id} style={{ background: '#1a0a2e', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 12, padding: '16px 18px' }}>
+                <div key={conta.id} role="button" tabIndex={0} title="Ver extrato"
+                  onClick={() => navigate(`/sistema/financeiro/contas/${conta.id}/extrato`)}
+                  onKeyDown={e => { if (e.key === 'Enter') navigate(`/sistema/financeiro/contas/${conta.id}/extrato`) }}
+                  onMouseEnter={e => { e.currentTarget.style.borderColor = 'rgba(6,59,248,0.5)' }}
+                  onMouseLeave={e => { e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)' }}
+                  style={{ background: '#1a0a2e', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 12, padding: '16px 18px', cursor: 'pointer', transition: 'border-color 0.15s ease' }}>
                   <div style={{ fontSize: 11, color: '#a78bca', marginBottom: 6, fontWeight: 600 }}>{conta.nome}</div>
                   <div style={{ fontSize: 10, color: '#6b6b8a', marginBottom: 8 }}>{TIPOS[conta.tipo] || conta.tipo}{conta.banco ? ` · ${conta.banco}` : ''}</div>
                   <div style={{ fontSize: 11, color: '#6b6b8a', marginBottom: 2 }}>Saldo atual</div>
                   <div style={{ fontSize: 20, fontWeight: 700, color: corSaldo }}>
                     {saldo != null ? Number(saldo).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '—'}
                   </div>
+                  <div style={{ fontSize: 11, color: '#6b8fff', marginTop: 8 }}>Ver extrato →</div>
                 </div>
               )
             })}

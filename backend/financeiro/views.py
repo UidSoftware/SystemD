@@ -569,7 +569,7 @@ class LivroCaixaViewSet(ReadCreateViewSet):
         # mas isso e ignorado sempre que a ViewSet define get_permissions() --
         # ficou 403 pra Contabilidade sem ninguem perceber ate testar de
         # verdade (achado real: SystemD, 04/08/2026, Livro Caixa em branco).
-        if self.action in ('list', 'retrieve', 'pdf', 'totais'):
+        if self.action in ('list', 'retrieve', 'pdf', 'totais', 'extrato'):
             return [IsAdminOrFinanceiroOrContabilidade()]
         if self.action == 'estornar':
             # Mesmo motivo do estornar_despesa em DespesaViewSet -- sem esse
@@ -602,6 +602,16 @@ class LivroCaixaViewSet(ReadCreateViewSet):
         ano = request.query_params.get('ano')
         if ano:
             qs = qs.filter(data__year=ano)
+        # Periodo opcional (usado pelo PDF do Extrato da conta).
+        data_inicio = request.query_params.get('data_inicio')
+        data_fim = request.query_params.get('data_fim')
+        try:
+            if data_inicio:
+                qs = qs.filter(data__gte=date.fromisoformat(data_inicio))
+            if data_fim:
+                qs = qs.filter(data__lte=date.fromisoformat(data_fim))
+        except ValueError:
+            return Response({'detail': 'Data invalida, use AAAA-MM-DD.'}, status=400)
         headers = ['Data', 'Conta', 'Tipo', 'Origem', 'Descrição', 'Valor', 'Saldo Atual']
         rows = [
             [fmt_date(l.data), l.conta.nome, l.get_tipo_display(), l.get_origem_display(), l.descricao, fmt_money(l.valor), fmt_money(l.saldo_atual)]
@@ -686,6 +696,113 @@ class LivroCaixaViewSet(ReadCreateViewSet):
             'total_entradas': total_entradas,
             'total_saidas':   total_saidas,
             'saldo_atual':    saldo_atual,
+        })
+
+    @action(detail=False, methods=['get'], url_path='extrato')
+    def extrato(self, request):
+        """GET /api/financeiro/livro-caixa/extrato/?conta=<id>&data_inicio=&data_fim=
+
+        Extrato de UMA conta, no formato do extrato do banco: lancamentos em
+        data decrescente com saldo linha a linha (saldo_atual da cadeia).
+        Mostra TODAS as linhas, inclusive estornadas e os proprios estornos
+        (o banco mostra as duas pernas; esconder estornado faz o extrato nao
+        bater -- mesma regra da conciliacao, nunca filtrar estornado=False).
+
+        Saldo de abertura/fechamento do periodo vem da CADEIA (saldo_anterior
+        da 1a linha do periodo / saldo_atual da ultima), nunca de soma.
+        `saldo_soma` (mesma formula do card de Contas Bancarias / totais) vai
+        junto so como checagem de integridade: se diferir do saldo da ultima
+        linha da cadeia, a cadeia esta corrompida -> reconstruir_saldo_livro_caixa.
+        """
+        from datetime import datetime as dt_cls
+        from .models import ItemConciliacao
+
+        conta_id = request.query_params.get('conta')
+        if not conta_id or not str(conta_id).isdigit():
+            return Response({'detail': 'Parametro conta e obrigatorio.'}, status=400)
+        conta = Conta.objects.filter(pk=conta_id).first()
+        if not conta:
+            return Response({'detail': 'Conta nao encontrada.'}, status=404)
+
+        def _parse(nome):
+            v = request.query_params.get(nome)
+            if not v:
+                return None
+            try:
+                return dt_cls.strptime(v, '%Y-%m-%d').date()
+            except ValueError:
+                raise ValueError(nome)
+
+        try:
+            data_inicio = _parse('data_inicio')
+            data_fim = _parse('data_fim')
+        except ValueError as e:
+            return Response({'detail': f'{e} invalida, use AAAA-MM-DD.'}, status=400)
+
+        base = LivroCaixa.objects.filter(conta=conta)
+        qs = base
+        if data_inicio:
+            qs = qs.filter(data__gte=data_inicio)
+        if data_fim:
+            qs = qs.filter(data__lte=data_fim)
+        # Mesma ordem da cadeia (_reconstruir_cadeia: data, created_at), invertida.
+        lancamentos = list(qs.select_related('conta').order_by('-data', '-created_at', '-id'))
+
+        # Abertura: saldo logo antes da 1a linha do periodo. Sem linha no
+        # periodo -> ultimo saldo antes dele (ou saldo_inicial da conta).
+        if lancamentos:
+            saldo_abertura = lancamentos[-1].saldo_anterior
+            saldo_fechamento = lancamentos[0].saldo_atual
+        else:
+            anterior = base
+            if data_inicio:
+                anterior = anterior.filter(data__lt=data_inicio)
+            ultimo = anterior.order_by('-data', '-created_at', '-id').first()
+            saldo_abertura = ultimo.saldo_atual if ultimo else conta.saldo_inicial
+            saldo_fechamento = saldo_abertura
+
+        entradas = sum((l.valor for l in lancamentos if l.tipo == 'ENTRADA'), Decimal('0'))
+        saidas = sum((l.valor for l in lancamentos if l.tipo == 'SAIDA'), Decimal('0'))
+
+        # Integridade da cadeia (conta inteira, nao so o periodo).
+        ultimo_geral = base.order_by('-data', '-created_at', '-id').first()
+        saldo_cadeia = ultimo_geral.saldo_atual if ultimo_geral else conta.saldo_inicial
+        agg = base.filter(estornado=False).aggregate(
+            e=Sum('valor', filter=Q(tipo='ENTRADA')),
+            s=Sum('valor', filter=Q(tipo='SAIDA')),
+        )
+        saldo_soma = conta.saldo_inicial + (agg['e'] or Decimal('0')) - (agg['s'] or Decimal('0'))
+
+        # Status de conciliacao por lancamento. CONCILIADO em qualquer
+        # conciliacao ativa vence; senao, FALTANDO_BANCO se alguma apontou.
+        ids = [l.id for l in lancamentos]
+        status_conc = {}
+        for lc_id, st in ItemConciliacao.objects.filter(
+            lancamento_lc_id__in=ids, conciliacao__is_active=True,
+        ).values_list('lancamento_lc_id', 'status'):
+            if st == 'CONCILIADO' or lc_id not in status_conc:
+                status_conc[lc_id] = st
+
+        dados = LivroCaixaSerializer(lancamentos, many=True).data
+        for d in dados:
+            d['conciliacao_status'] = status_conc.get(d['id'])
+
+        return Response({
+            'conta': {
+                'id': conta.pk, 'nome': conta.nome, 'tipo': conta.tipo,
+                'tipo_label': conta.get_tipo_display(), 'banco': conta.banco,
+                'agencia': conta.agencia, 'numero': conta.numero,
+            },
+            'data_inicio': data_inicio,
+            'data_fim': data_fim,
+            'saldo_abertura': saldo_abertura,
+            'total_entradas': entradas,
+            'total_saidas': saidas,
+            'saldo_fechamento': saldo_fechamento,
+            'saldo_cadeia': saldo_cadeia,
+            'saldo_soma': saldo_soma,
+            'cadeia_integra': saldo_cadeia == saldo_soma,
+            'lancamentos': dados,
         })
 
 

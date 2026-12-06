@@ -53,6 +53,7 @@ export const financeiroApi = {
   listarLivroCaixa:      (p) => f('/livro-caixa/', p),
   criarLancamento:       (d) => post('/livro-caixa/', d),
   totaisLivroCaixa:      (p) => f('/livro-caixa/totais/', p),
+  extratoConta:          (p) => f('/livro-caixa/extrato/', p),
   estornar:              (id, d) => post(`/livro-caixa/${id}/estornar/`, d),
   livroCaixaPdf:         (p) => api.get('/financeiro/livro-caixa/pdf/', { params: p, responseType: 'blob' }),
 

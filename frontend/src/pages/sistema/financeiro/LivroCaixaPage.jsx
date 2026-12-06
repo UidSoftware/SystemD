@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { FinanceiroTable, inputStyle, Spinner, Vazio, ModalBase, BotoesModal, formatMoeda, formatData, BotaoPdf } from '../../../components/sistema/FinanceiroTable'
+import { FinanceiroTable, inputStyle, Spinner, Vazio, ModalBase, BotoesModal, formatMoeda, formatData, BotaoPdf, Paginacao, paginar } from '../../../components/sistema/FinanceiroTable'
 import { financeiroApi } from '../../../services/financeiroApi'
 import { useAuth } from '../../../contexts/AuthContext'
 
 const TIPO_COR   = { ENTRADA: '#10b981', SAIDA: '#FF0000' }
+const POR_PAGINA = 50
 const ORIGEM_CFG = { APORTE: '#063BF8', RECEITA: '#10b981', DESPESA: '#f59e0b', MANUAL: '#6b7280', TRANSFER: '#a78bca', ESTORNO: '#a78bca' }
 
 export default function LivroCaixaPage() {
@@ -18,6 +19,7 @@ export default function LivroCaixaPage() {
   const [modalEstorno, setModalEstorno] = useState(null)
   const [motivo, setMotivo] = useState('')
   const [salvando, setSalvando] = useState(false)
+  const [pagina, setPagina] = useState(1)
   const requestIdRef = useRef(0)
 
   const carregar = useCallback(() => {
@@ -36,6 +38,7 @@ export default function LivroCaixaPage() {
       // sobrescreve o filtro atual selecionado na tela.
       if (requestId !== requestIdRef.current) return
       setLancamentos(r.data.results ?? r.data)
+      setPagina(1)
       setTotais(t.data)
     }).catch(() => {}).finally(() => {
       if (requestId === requestIdRef.current) setCarregando(false)
@@ -149,7 +152,12 @@ export default function LivroCaixaPage() {
           </select>
         </div>
 
-        {carregando ? <Spinner /> : lancamentos.length === 0 ? <Vazio /> : <FinanceiroTable colunas={colunas} dados={lancamentos} />}
+        {carregando ? <Spinner /> : lancamentos.length === 0 ? <Vazio /> : (
+          <>
+            <FinanceiroTable colunas={colunas} dados={paginar(lancamentos, pagina, POR_PAGINA)} />
+            <Paginacao pagina={pagina} total={lancamentos.length} porPagina={POR_PAGINA} onChange={setPagina} />
+          </>
+        )}
       </div>
 
       {modalEstorno && (

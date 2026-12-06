@@ -3,6 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Instalavel no Android/Chrome so com manifest: SEM service worker de
+         proposito (o SW do vite-plugin-pwa prendia versao antiga apos deploy;
+         removido no commit 0b90a3d, nginx segue devolvendo 404 pro sw.js). -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#07000f" />
+    <link rel="icon" type="image/png" href="/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
     <title>Uid Software — Soluções Digitais para Pequenas Empresas</title>
     <script>
       (function () {

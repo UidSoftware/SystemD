@@ -58,6 +58,16 @@ class Command(BaseCommand):
         self.stdout.write(f'   Conta : {conta.nome}')
         self.stdout.write(f'   Período: {periodo.strftime("%m/%Y")}\n')
 
+        self.executar(arquivo, conta, periodo, senha, criar=criar, auto=auto)
+
+    def executar(self, arquivo, conta, periodo, senha='609393', criar=False, auto=False):
+        """Núcleo da conciliação — usado pelo comando (watchdog do Dropbox) E
+        pela tela (ConciliacaoViewSet upload/processar). Antes a tela tinha uma
+        cópia própria que ficou para trás: lia fatura de cartão com o parser de
+        conta corrente e filtrava estornado=False (achado real 05/12/2026).
+        Uma lógica só — correção aqui vale para os dois caminhos."""
+        nome_conta = conta.nome.upper()
+
         # Extrai texto do PDF
         try:
             texto = extrair_texto_pdf(arquivo, senha=senha)
@@ -244,6 +254,7 @@ class Command(BaseCommand):
                 self.stdout.write(f"  {item['data_banco'].strftime('%d/%m')}  {sinal}R${item['valor']:,.2f}  {item['descricao_banco'][:60]}")
 
         self.stdout.write(f'\n🆔 Conciliação ID: {conc.id}\n')
+        return conc
 
     def _padrao_entrada_financeira(self, descricao):
         """

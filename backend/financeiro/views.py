@@ -1584,7 +1584,6 @@ class ConciliacaoViewSet(ModelViewSet):
         import re
         from datetime import datetime
         from pathlib import Path
-        from financeiro.parsers import extrair_texto_pdf, parse_c6, parse_btg
 
         # Infere período
         if mes_str:
@@ -1600,102 +1599,18 @@ class ConciliacaoViewSet(ModelViewSet):
             else:
                 return Response({'erro': 'Não foi possível inferir o mês. Informe o campo mes.'}, status=status.HTTP_400_BAD_REQUEST)
 
+        # Mesmo núcleo do comando conciliar_extrato (watchdog) — nunca duplicar
+        # aqui: a cópia antiga lia fatura de cartão com o parser de conta
+        # corrente e escondia estornos (achado real 05/12/2026).
+        from io import StringIO
+        from django.core.management.base import CommandError
+        from financeiro.management.commands.conciliar_extrato import Command as ConciliarExtrato
         try:
-            texto = extrair_texto_pdf(arquivo, senha=senha)
-        except Exception as e:
-            return Response({'erro': f'Erro ao ler PDF: {e}'}, status=status.HTTP_422_UNPROCESSABLE_ENTITY)
-
-        ano = periodo.year
-        if 'C6' in nome_conta:
-            transacoes_banco = parse_c6(texto, ano=ano)
-        else:
-            transacoes_banco = parse_btg(texto, ano=ano)
-
-        transacoes_banco = [
-            t for t in transacoes_banco
-            if t['data'].year == periodo.year and t['data'].month == periodo.month
-        ]
-
-        from datetime import date as date_type
-        primeiro_dia = periodo
-        if periodo.month == 12:
-            ultimo_dia = date_type(periodo.year + 1, 1, 1)
-        else:
-            ultimo_dia = date_type(periodo.year, periodo.month + 1, 1)
-
-        lancamentos_sistema = list(
-            LivroCaixa.objects.filter(
-                conta=conta,
-                data__gte=primeiro_dia,
-                data__lt=ultimo_dia,
-                estornado=False,
-            ).order_by('data', 'created_at')
-        )
-
-        usados_sistema = set()
-        itens = []
-
-        for t in transacoes_banco:
-            match = None
-            for i, lc in enumerate(lancamentos_sistema):
-                if i in usados_sistema:
-                    continue
-                diff_dias = abs((lc.data - t['data']).days)
-                if diff_dias <= 1 and lc.valor == t['valor'] and lc.tipo == t['tipo']:
-                    match = lc
-                    usados_sistema.add(i)
-                    break
-
-            itens.append({
-                'data_banco': t['data'],
-                'descricao_banco': t['descricao'],
-                'valor': t['valor'],
-                'tipo': t['tipo'],
-                'status': 'CONCILIADO' if match else 'FALTANDO_SISTEMA',
-                'lancamento_lc': match,
-            })
-
-        for i, lc in enumerate(lancamentos_sistema):
-            if i not in usados_sistema:
-                itens.append({
-                    'data_banco': lc.data,
-                    'descricao_banco': lc.descricao,
-                    'valor': lc.valor,
-                    'tipo': lc.tipo,
-                    'status': 'FALTANDO_BANCO',
-                    'lancamento_lc': lc,
-                })
-
-        faltando_sistema = [x for x in itens if x['status'] == 'FALTANDO_SISTEMA']
-        faltando_banco   = [x for x in itens if x['status'] == 'FALTANDO_BANCO']
-
-        from decimal import Decimal as D
-        total_banco   = sum(t['valor'] for t in transacoes_banco if t['tipo'] == 'ENTRADA') - \
-                        sum(t['valor'] for t in transacoes_banco if t['tipo'] == 'SAIDA')
-        total_sistema = sum(lc.valor for lc in lancamentos_sistema if lc.tipo == 'ENTRADA') - \
-                        sum(lc.valor for lc in lancamentos_sistema if lc.tipo == 'SAIDA')
-
-        with transaction.atomic():
-            conc = ConciliacaoExtrato.objects.create(
-                conta=conta,
-                arquivo=arquivo,
-                periodo=periodo,
-                status='COM_DIVERGENCIAS' if (faltando_sistema or faltando_banco) else 'PROCESSADO',
-                total_banco=total_banco,
-                total_sistema=total_sistema,
-                divergencias=len(faltando_sistema) + len(faltando_banco),
+            conc = ConciliarExtrato(stdout=StringIO(), stderr=StringIO()).executar(
+                arquivo, conta, periodo, senha,
             )
-
-            for item in itens:
-                ItemConciliacao.objects.create(
-                    conciliacao=conc,
-                    data_banco=item['data_banco'],
-                    descricao_banco=item['descricao_banco'],
-                    valor=item['valor'],
-                    tipo=item['tipo'],
-                    status=item['status'],
-                    lancamento_lc=item['lancamento_lc'],
-                )
+        except CommandError as e:
+            return Response({'erro': str(e)}, status=status.HTTP_422_UNPROCESSABLE_ENTITY)
 
         return Response(ConciliacaoExtratoSerializer(conc).data, status=status.HTTP_201_CREATED)
 

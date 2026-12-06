@@ -610,6 +610,29 @@ class ConciliacaoPendentesTest(APITestCase):
 # parse_btg — regressão: coluna Saldo não pode ser lida como valor da transação
 # ──────────────────────────────────────────────────────────────────────────────
 
+class ParseC6Test(APITestCase):
+
+    def test_debito_de_cartao_nao_e_descartado(self):
+        """Compra no débito vem com rótulo "Débito de Cartão" -- antes era
+        descartada e a conciliação acusava o lançamento certo como
+        "Faltando no banco" (achado real 05/12/2026)."""
+        from financeiro.parsers import parse_c6
+
+        texto = (
+            "  03/08                  03/08                   Entrada PIX        Pix recebido c6 de LUIZ EDUARDO GONCALVES FERREIRA                                                             R$ 15,00\n"
+            "  05/08                  05/08                   Débito de Cartão   POSTO XODO V UBERLANDIA BRA                                                                                   -R$ 10,00\n"
+            "  Saldo contábil do dia 05/08/26                                                                                                                                                     R$ 0,13\n"
+            "  12/08                  12/08                   Pagamento          PGTO FAT CARTAO C6                                                                                          -R$ 125,99\n"
+        )
+        r = parse_c6(texto, ano=2026)
+
+        self.assertEqual(len(r), 3)
+        self.assertEqual((r[0]['tipo'], r[0]['valor']), ('ENTRADA', Decimal('15.00')))
+        self.assertEqual((r[1]['tipo'], r[1]['valor'], r[1]['data']), ('SAIDA', Decimal('10.00'), date(2026, 8, 5)))
+        self.assertIn('POSTO XODO', r[1]['descricao'])
+        self.assertEqual((r[2]['tipo'], r[2]['valor']), ('SAIDA', Decimal('125.99')))
+
+
 class ParseBtgTest(APITestCase):
 
     def test_captura_valor_da_transacao_nao_o_saldo(self):

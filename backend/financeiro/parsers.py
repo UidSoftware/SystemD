@@ -61,6 +61,12 @@ def parse_c6(texto: str, ano: int | None = None) -> list[dict]:
         r'\s+(-?R\$\s*[\d.,]+)',              # valor
         re.IGNORECASE,
     )
+    padrao_generico = re.compile(
+        r'(\d{2}/\d{2})\s+\d{2}/\d{2}\s+'
+        r'(\S.*?)\s{2,}'                       # coluna do tipo (qualquer rótulo)
+        r'(\S.*?)'                             # descrição
+        r'\s+(-?R\$\s*[\d.,]+)\s*$',           # valor no fim da linha
+    )
 
     for linha in texto.splitlines():
         linha = linha.strip()
@@ -71,11 +77,27 @@ def parse_c6(texto: str, ano: int | None = None) -> list[dict]:
             continue
 
         m = padrao.search(linha)
+        generico = None
+        if not m:
+            # Rótulo de tipo fora da lista acima (ex: "Débito de Cartão" --
+            # compra no débito). Sem esse fallback a linha era descartada
+            # em silêncio e a conciliação acusava o lançamento certo do
+            # sistema como "Faltando no banco" (achado real 05/12/2026:
+            # Posto Xodó R$10 em 08/2026 e Auto Posto Jaraguá R$20 em
+            # 09/2026). A coluna do tipo é separada da descrição por 2+
+            # espaços (pdftotext -layout) e o sentido vem do SINAL do valor.
+            generico = padrao_generico.search(linha)
         if m:
             data_str  = m.group(1)
             tipo_txt  = m.group(2).lower()
             desc      = (m.group(2) + ' ' + m.group(3)).strip()
             valor_str = m.group(4)
+        elif generico:
+            data_str  = generico.group(1)
+            desc      = (generico.group(2) + ' ' + generico.group(3)).strip()
+            valor_str = generico.group(4)
+            tipo_txt  = 'saida' if valor_str.strip().startswith('-') else 'entrada'
+        if m or generico:
 
             try:
                 dia, mes = data_str.split('/')

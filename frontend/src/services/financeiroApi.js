@@ -89,4 +89,17 @@ export const financeiroApi = {
   fluxoProjetado:        ()  => f('/fluxo-projetado/'),
   indicadoresCfo:        ()  => f('/indicadores/'),
   indicadoresCfoPdf:     ()  => api.get('/financeiro/indicadores/pdf/', { responseType: 'blob' }),
+
+  // Planejamento orçamentário (Planejado x Realizado, competência)
+  listarPlanos:          (p) => f('/planos-orcamentarios/', p),
+  criarPlano:            (d) => post('/planos-orcamentarios/', d),
+  editarPlano:           (id, d) => patch(`/planos-orcamentarios/${id}/`, d),
+  excluirPlano:          (id) => del(`/planos-orcamentarios/${id}/`),
+  gradePlano:            (id) => f(`/planos-orcamentarios/${id}/grade/`),
+  salvarGradePlano:      (id, itens) => api.put(`/financeiro/planos-orcamentarios/${id}/grade/`, { itens }),
+  comparativoPlano:      (id, p) => f(`/planos-orcamentarios/${id}/comparativo/`, p),
+  aprovarPlano:          (id) => post(`/planos-orcamentarios/${id}/aprovar/`, {}),
+  novaVersaoPlano:       (id) => post(`/planos-orcamentarios/${id}/nova-versao/`, {}),
+  copiarRealizadoPlano:  (id, d) => post(`/planos-orcamentarios/${id}/copiar-realizado/`, d),
+  reajustarPlano:        (id, d) => post(`/planos-orcamentarios/${id}/reajustar/`, d),
 }

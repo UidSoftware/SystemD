@@ -724,6 +724,16 @@ Views calculadas:
                                              saldo_final (= saldo_inicial + entradas - saidas), lancamentos[]
   GET  dre/?ano=2026                       → { ano, meses[12], totais_ano }
   GET  receita-por-cliente/?ano=2026       → lista clientes com totais ordenado por valor
+
+Planejado x Realizado (app `planejamento`, mesmo prefixo /api/financeiro/):
+  GET/POST/PATCH/DELETE planos-orcamentarios/?ano=   → plano anual com versão; DELETE = soft delete, só rascunho
+  GET/PUT  planos-orcamentarios/{id}/grade/          → planejado categoria/subcategoria × mês; PUT {itens:[{categoria,subcategoria,mes,valor}]}
+  GET      planos-orcamentarios/{id}/comparativo/?mes=&limite=10 → mês, acumulado e ano; desvio R$/%, favorável, alerta
+  POST     planos-orcamentarios/{id}/aprovar/ | nova-versao/ | copiar-realizado/ {ano_base} | reajustar/ {percentual, lado}
+  Regras: realizado NUNCA gravado, calculado por COMPETÊNCIA em planejamento/services/realizado.py
+  com os filtros do DRE (totais batem com dre/). Aprovado/arquivado é imutável (revisar = nova versão);
+  um aprovado por ano (constraint). Subcategoria nula = linha "Geral" da categoria, sem dupla contagem.
+  Leitura: ADMIN/FINANCEIRO/CONTABILIDADE; escrita: ADMIN/FINANCEIRO.
 ```
 
 Signals automáticos (`financeiro/signals.py`):

@@ -16,6 +16,7 @@ import LivroCaixaPage from './LivroCaixaPage'
 import FornecedoresPage from './FornecedoresPage'
 import PorClientePage from './PorClientePage'
 import ExtratoContaPage from './ExtratoContaPage'
+import PlanejamentoPage from './PlanejamentoPage'
 
 // Página única de Financeiro, com abas internas — mesmo padrão do
 // Financeiro.jsx do UidCore (1 item de menu, navegação por aba em vez
@@ -35,6 +36,7 @@ const ABAS = [
   { path: '/sistema/financeiro/fluxo-caixa',         label: 'Fluxo de Caixa',      Componente: FluxoCaixaPage },
   { path: '/sistema/financeiro/dre',                 label: 'DRE',                 Componente: DREPage },
   { path: '/sistema/financeiro/ebitda',               label: 'EBITDA',              Componente: EbitdaPage },
+  { path: '/sistema/financeiro/planejamento',         label: 'Planejado x Realizado', Componente: PlanejamentoPage },
   { path: '/sistema/financeiro/balanco',              label: 'Balanço',             Componente: BalancoPage },
   { path: '/sistema/financeiro/indicadores',          label: 'Indicadores CFO',     Componente: IndicadoresPage },
   { path: '/sistema/financeiro/receitas',             label: 'Contas a Receber',    Componente: ReceitasPage },

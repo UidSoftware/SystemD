@@ -33,6 +33,7 @@ INSTALLED_APPS = [
     'produtos',
     'artefatos',
     'nichos',
+    'planejamento',
 ]
 
 MIDDLEWARE = [

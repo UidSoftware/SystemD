@@ -1,0 +1,13 @@
+# HISTÓRICO — SystemD
+
+Registro do que foi feito (o CLAUDE.md guarda só regra viva). Entradas antigas estão no próprio CLAUDE.md, seções datadas.
+
+## 26/12/2026 — Planejado x Realizado (plano orçamentário)
+
+Mudança direta autorizada pelo Luiz em 26/12/2026 (fora da esteira; SystemD é a exceção permanente).
+
+- App novo `planejamento` (nome evita confusão com `orcamentos`, que é proposta comercial): `PlanoOrcamentario` (ano, versão, status RASCUNHO/APROVADO/ARQUIVADO) e `PlanoOrcamentarioItem` (categoria, subcategoria opcional, mês, valor planejado). Soft delete, DecimalField, constraints no banco (um aprovado por ano; item único por plano/categoria/subcategoria/mês).
+- Realizado calculado por competência (`referencia_mes`) com os mesmos filtros do DRE; não é gravado. Conferido em produção (só leitura): bate com o DRE mês a mês em 2025 e 2026.
+- Tela: aba "Planejado x Realizado" no Financeiro (e no menu da Contabilidade, só leitura). Grade 12 meses com coluna Anual (divide em 12, sobra de centavos em dezembro), copiar realizado do ano anterior, reajuste %, aprovar, revisar com nova versão. Comparativo do mês, acumulado e ano, com cor pelo efeito e alerta acima do limite (padrão 10%).
+- Decisões contra o prompt original do Claude chat: realizado por competência (não LivroCaixa/caixa), sem cenários e sem justificativa de desvio nesta versão (pendências).
+- Validação: 24 testes novos, suíte inteira 177/177 em Postgres descartável; `vite build`; Chromium 1366 e 375 no fluxo real (25/25 passos).

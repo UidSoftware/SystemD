@@ -59,6 +59,7 @@ const icons = {
 const menuContabilidade = [
   { label: 'Fluxo de Caixa', path: '/sistema/financeiro/fluxo-caixa', emoji: '📈' },
   { label: 'DRE',            path: '/sistema/financeiro/dre',         emoji: '📉' },
+  { label: 'Planejado x Realizado', path: '/sistema/financeiro/planejamento', emoji: '🎯' },
   { label: 'Balanço Patrimonial', path: '/sistema/financeiro/balanco', emoji: '⚖️' },
   { label: 'Indicadores CFO', path: '/sistema/financeiro/indicadores', emoji: '🧭' },
   { label: 'Livro Caixa',    path: '/sistema/financeiro/livro-caixa', emoji: '📒' },

@@ -2,6 +2,13 @@
 
 Registro do que foi feito (o CLAUDE.md guarda só regra viva). Entradas antigas estão no próprio CLAUDE.md, seções datadas.
 
+## 26/12/2026 — Planejado x Realizado: aviso "Tudo salvo"
+
+Mudança direta autorizada pelo Luiz em 26/12/2026 (fora da esteira).
+
+- No modo Planejar, ao lado do "Salvar grade": "✓ Tudo salvo", "● Alterações não salvas" ou "Salvando…". O botão apagado depois do "Usar realizado"/"Reajustar %" parecia travado; essas ações já gravam no banco.
+- Validação: `vite build`; Chromium 1366 e 375 no fluxo real (28/28, com 3 passos novos do aviso).
+
 ## 26/12/2026 — Planejado x Realizado (plano orçamentário)
 
 Mudança direta autorizada pelo Luiz em 26/12/2026 (fora da esteira; SystemD é a exceção permanente).

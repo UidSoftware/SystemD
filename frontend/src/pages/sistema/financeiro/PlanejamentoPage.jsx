@@ -243,9 +243,10 @@ export default function PlanejamentoPage() {
               </div>
             </div>
             {podeEscrever && (
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                 {plano.editavel ? (
                   <>
+                    {modo === 'planejar' && <StatusSalvo salvando={salvando} sujo={sujo} />}
                     {modo === 'planejar' && <button onClick={salvarGrade} disabled={salvando || !sujo} style={{ ...btn(), opacity: salvando || !sujo ? 0.5 : 1 }}>💾 Salvar grade</button>}
                     <button onClick={() => guardar(aprovar)} disabled={salvando} style={btn(VERDE)}>✅ Aprovar</button>
                     <button onClick={excluir} disabled={salvando} style={btnSec}>🗑️ Excluir rascunho</button>
@@ -270,6 +271,11 @@ export default function PlanejamentoPage() {
 }
 
 // ── Grade do planejado ───────────────────────────────────────────────────
+function StatusSalvo({ salvando, sujo }) {
+  const [txt, cor] = salvando ? ['Salvando…', MUTED] : sujo ? ['● Alterações não salvas', STATUS_CFG.RASCUNHO.cor] : ['✓ Tudo salvo', VERDE]
+  return <span data-testid="status-salvo" role="status" style={{ fontSize: 12, fontWeight: 600, color: cor, whiteSpace: 'nowrap' }}>{txt}</span>
+}
+
 function Grade({ grade, valores, editavel, carregando, editar, editarAnual, plano, copiarRealizado, abrirReajuste, salvando, sujo }) {
   const [mesMobile, setMesMobile] = useState(new Date().getMonth())
   const totais = useMemo(() => {

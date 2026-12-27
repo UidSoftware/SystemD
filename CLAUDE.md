@@ -123,6 +123,10 @@ A Uid foi construída pra durar além das pessoas que a fundaram. O que se deixa
 | FolhaPagamento sem signal | Não gera lançamento automático no LivroCaixa — por design deliberado |
 | Perfil no Usuario | Sempre via `perfil` TextChoices (ADMIN/OPERACIONAL/FINANCEIRO/CLIENTE) — nunca Django Groups |
 | FinanceiroTable reutilizável | Componente base para todas as telas financeiras — `src/components/sistema/FinanceiroTable.jsx` |
+| DRF pagina de 20 — lista inteira | `response.data.results` traz **só a 1ª página (20)**. Tela que mostra histórico ou total precisa buscar todas as páginas (`next`), como `listarTodosAportes` (AportesPage) e `listarTodasConciliacoes` (ConciliacaoPage). Sem paginação (`pagination_class = None`): receitas, despesas, livro-caixa. Bug real (26/12/2026): Aportes mostrava 20 de 23 e o histórico da Conciliação 20 de 245, sem aviso nenhum na tela. |
+| Data padrão de formulário = data local | Nunca `new Date().toISOString().slice(0,10)` — é UTC: depois das 21h em Brasília vira o dia seguinte. Usar data local (`hoje()` em AportesPage). Ainda existe em outras 8 telas (`grep -rn "toISOString().slice(0, \?10)\|toISOString().split('T')" frontend/src`), pendente. Calcular na hora de abrir o formulário, não em constante de módulo. |
+| Botão de escrita segue a permissão do backend | Se o ViewSet só aceita ADMIN na escrita (ex.: `AporteViewSet`, estorno do LivroCaixa), a tela esconde Novo/Editar/Estornar para os outros perfis (`usuario?.perfil === 'ADMIN'`) — senão o usuário vê o botão e toma 403. |
+| Listas mensais do financeiro = `MesesColapsaveis` | Padrão do Fluxo de Caixa: card único, linha por mês com ▶/▼, quantidade e resumo; um mês aberto por vez, o 1º já aberto. Componente em `src/components/sistema/MesesColapsaveis.jsx` (`MesesColapsaveis`, `agruparPorMes(lista, campo, 'asc'|'desc')`, `nomeMes`). Usado em Contas a Pagar/Receber (por vencimento, asc), Aportes e Livro Caixa (desc) e histórico da Conciliação (por `periodo`, desc; resumo usa o processamento mais recente de cada conta). Tela nova com agrupamento por mês reaproveita o componente; não recriar `MESES_PT`/`nomeMes` na página. Expõe `data-testid="mes-colapsavel"`, `data-titulo`, `data-n`, `data-aberto` para teste. |
 | Leads sem DELETE | Soft delete via `convertido=True` — endpoint DELETE retorna 405 por design |
 | Entrega `registrado_por` | Campo `read_only` no serializer — preenchido via `perform_create(registrado_por=request.user)` |
 | Multi-tenant Entregas | Todo queryset de CLIENTE **obrigatoriamente** filtra por `empresa=cliente_perfil` — nunca `Entrega.objects.all()` sem filtro |
@@ -193,6 +197,7 @@ Nunca combinar `className="md:hidden"` com `style={{ display: 'flex' }}`.
 ### FinanceiroTable.jsx
 Componente reutilizável em `src/components/sistema/FinanceiroTable.jsx`.
 Já inclui mobile cards — todas as 8 telas financeiras herdam automaticamente.
+Exceção: Contas a Pagar/Receber, Aportes, Livro Caixa e histórico da Conciliação não usam tabela — são listas por mês com `MesesColapsaveis` (linhas em flex que já funcionam em 375px).
 
 **Armadilha interna do componente:** o container mobile deve ser `className="md:hidden flex flex-col"` com `style={{ gap: 12 }}`. Nunca adicionar `display: 'flex'` no inline style — teria precedência sobre `md:hidden` e exibiria os cards em cima da tabela desktop em qualquer resolução.
 
@@ -734,6 +739,11 @@ Planejado x Realizado (app `planejamento`, mesmo prefixo /api/financeiro/):
   com os filtros do DRE (totais batem com dre/). Aprovado/arquivado é imutável (revisar = nova versão);
   um aprovado por ano (constraint). Subcategoria nula = linha "Geral" da categoria, sem dupla contagem.
   Leitura: ADMIN/FINANCEIRO/CONTABILIDADE; escrita: ADMIN/FINANCEIRO.
+  Tela: "Usar realizado" e "Reajustar %" GRAVAM no banco na hora (não deixam pendência); por isso "Salvar grade"
+  só acende com edição manual, e o aviso ao lado mostra "✓ Tudo salvo" / "● Alterações não salvas".
+  Coluna Anual divide em 12 (sobra em dezembro) — cobrança anual (ex.: taxa municipal do CNPJ, em junho, categoria
+  Impostos) deve ser planejada no mês dela, não pela coluna Anual. Impostos hoje mistura IOF mensal, taxa municipal
+  anual e (futuro) DAS: candidatos a subcategoria. Produção ainda não tem nenhuma SubCategoria (26/12/2026).
 ```
 
 Signals automáticos (`financeiro/signals.py`):

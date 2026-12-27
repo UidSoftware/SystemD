@@ -2,6 +2,16 @@
 
 Registro do que foi feito (o CLAUDE.md guarda só regra viva). Entradas antigas estão no próprio CLAUDE.md, seções datadas.
 
+## 26/12/2026 — Meses colapsáveis (padrão do Fluxo de Caixa)
+
+Mudança direta autorizada pelo Luiz em 26/12/2026 (fora da esteira).
+
+- Componente novo `components/sistema/MesesColapsaveis.jsx` (`MesesColapsaveis`, `agruparPorMes`, `nomeMes`): card único, uma linha por mês com ▶/▼, quantidade e resumo; um mês aberto por vez, o primeiro já vem aberto.
+- Aplicado em Contas a Pagar e a Receber (por vencimento, mais antigo primeiro), Aportes e Livro Caixa (mais recente primeiro) e no histórico da Conciliação (por mês de referência do extrato; resumo considera o processamento mais recente de cada conta).
+- Livro Caixa: saiu a tabela paginada; cada mês mostra entradas e saídas sem estornados (igual ao Fluxo de Caixa); estornar continua só para ADMIN.
+- Bug: histórico da Conciliação mostrava só os 20 extratos mais recentes (API pagina de 20; produção tem 245). Agora busca todas as páginas.
+- Validação: `vite build`; Chromium 1366 e 375 nas 5 telas (28/28); regressão Aportes 13/13 e Planejado x Realizado 28/28.
+
 ## 26/12/2026 — Aportes no padrão de cards
 
 Mudança direta autorizada pelo Luiz em 26/12/2026 (fora da esteira).

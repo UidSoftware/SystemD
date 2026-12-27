@@ -1,12 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { FinanceiroTable, BadgeStatus, inputStyle, Spinner, Vazio, ModalBase, BotoesModal, formatMoeda, formatData, ModalConfirmar } from '../../../components/sistema/FinanceiroTable'
 import { financeiroApi } from '../../../services/financeiroApi'
-
-const MESES_PT = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro']
-function nomeMes(chave) {
-  const [ano, mes] = chave.split('-')
-  return MESES_PT[parseInt(mes) - 1] + ' ' + ano
-}
+import { MesesColapsaveis, agruparPorMes } from '../../../components/sistema/MesesColapsaveis'
 
 const STATUS_CFG = {
   PENDENTE:  { label: 'Pendente',  cor: '#f59e0b' },
@@ -212,13 +207,7 @@ export default function ReceitasPage() {
     ? dados.filter(item => item.descricao?.toLowerCase().includes(busca.toLowerCase()) || item.cliente_nome?.toLowerCase().includes(busca.toLowerCase()))
     : dados
 
-  const porMes = {}
-  dadosFiltrados.forEach(item => {
-    const chave = item.vencimento.slice(0, 7)
-    if (!porMes[chave]) porMes[chave] = []
-    porMes[chave].push(item)
-  })
-  const mesesOrdenados = Object.keys(porMes).sort((a, b) => a.localeCompare(b))
+  const meses = agruparPorMes(dadosFiltrados, 'vencimento', 'asc')
   const totalMes = (itens) => itens.reduce((acc, i) => acc + parseFloat(i.valor_liquido || 0), 0)
 
   return (
@@ -262,19 +251,9 @@ export default function ReceitasPage() {
           )}
         </div>
 
-        {carregando ? <Spinner /> : mesesOrdenados.length === 0 ? <Vazio msg={busca ? 'Nenhuma receita encontrada para essa busca.' : undefined} /> : (
-          <div style={{ paddingBottom: 32 }}>
-            {mesesOrdenados.map(chave => {
-              const itens = porMes[chave]
-              const total = totalMes(itens)
-              return (
-                <div key={chave} style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 12, marginBottom: 16, overflow: 'hidden' }}>
-                  <div style={{ background: 'rgba(255,255,255,0.05)', padding: '12px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontWeight: 700, color: '#f1f5f9', fontSize: 15 }}>{nomeMes(chave)}</span>
-                    <span style={{ fontWeight: 700, color: '#10b981', fontSize: 15 }}>{formatMoeda(total)}</span>
-                  </div>
-                  <div>
-                    {itens.map(item => (
+        {carregando ? <Spinner /> : meses.length === 0 ? <Vazio msg={busca ? 'Nenhuma receita encontrada para essa busca.' : undefined} /> : (
+          <MesesColapsaveis meses={meses} resumo={itens => <span style={{ color: '#10b981' }}>{formatMoeda(totalMes(itens))}</span>}>
+            {itens => itens.map(item => (
                       <div key={item.id} style={{ padding: '12px 20px', borderTop: '1px solid rgba(255,255,255,0.05)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
                         <div style={{ minWidth: 0, flex: 1 }}>
                           <div style={{ color: '#f1f5f9', fontSize: 13, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -302,12 +281,8 @@ export default function ReceitasPage() {
                           </div>
                         </div>
                       </div>
-                    ))}
-                  </div>
-                </div>
-              )
-            })}
-          </div>
+            ))}
+          </MesesColapsaveis>
         )}
       </div>
 

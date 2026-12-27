@@ -2,12 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useAuth } from '../../../contexts/AuthContext'
 import { BadgeStatus, inputStyle, Spinner, Vazio, ModalBase, BotoesModal, formatMoeda, formatData, BotaoPdf } from '../../../components/sistema/FinanceiroTable'
 import { financeiroApi } from '../../../services/financeiroApi'
-
-const MESES_PT = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro']
-function nomeMes(chave) {
-  const [ano, mes] = chave.split('-')
-  return MESES_PT[parseInt(mes) - 1] + ' ' + ano
-}
+import { MesesColapsaveis, agruparPorMes } from '../../../components/sistema/MesesColapsaveis'
 
 const TIPO_CFG = {
   CAPITAL_SOCIAL: { label: 'Capital Social', cor: '#063BF8' },
@@ -87,13 +82,7 @@ export default function AportesPage() {
   )
 
   // Agrupa por mês da data do aporte, mais recente primeiro (é histórico, não agenda).
-  const porMes = {}
-  filtrados.forEach(item => {
-    const chave = item.data.slice(0, 7)
-    if (!porMes[chave]) porMes[chave] = []
-    porMes[chave].push(item)
-  })
-  const mesesOrdenados = Object.keys(porMes).sort((a, b) => b.localeCompare(a))
+  const meses = agruparPorMes(filtrados, 'data', 'desc')
   const soma = (itens) => itens.reduce((acc, i) => acc + parseFloat(i.valor || 0), 0)
   const totalGeral = soma(filtrados)
 
@@ -134,18 +123,9 @@ export default function AportesPage() {
           )}
         </div>
 
-        {carregando ? <Spinner /> : mesesOrdenados.length === 0 ? <Vazio msg={(filtroTipo || busca) ? 'Nenhum aporte encontrado para esse filtro.' : undefined} /> : (
-          <div style={{ paddingBottom: 32 }}>
-            {mesesOrdenados.map(chave => {
-              const itens = porMes[chave]
-              return (
-                <div key={chave} data-testid="aporte-mes" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 12, marginBottom: 16, overflow: 'hidden' }}>
-                  <div style={{ background: 'rgba(255,255,255,0.05)', padding: '12px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontWeight: 700, color: '#f1f5f9', fontSize: 15 }}>{nomeMes(chave)}</span>
-                    <span style={{ fontWeight: 700, color: '#10b981', fontSize: 15 }}>{formatMoeda(soma(itens))}</span>
-                  </div>
-                  <div>
-                    {itens.map(item => (
+        {carregando ? <Spinner /> : meses.length === 0 ? <Vazio msg={(filtroTipo || busca) ? 'Nenhum aporte encontrado para esse filtro.' : undefined} /> : (
+          <MesesColapsaveis meses={meses} resumo={itens => <span style={{ color: '#10b981' }}>{formatMoeda(soma(itens))}</span>}>
+            {itens => itens.map(item => (
                       <div key={item.id} style={{ padding: '12px 20px', borderTop: '1px solid rgba(255,255,255,0.05)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
                         <div style={{ minWidth: 0, flex: 1 }}>
                           <div style={{ color: '#f1f5f9', fontSize: 13, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={item.observacoes || item.descricao}>
@@ -167,12 +147,8 @@ export default function AportesPage() {
                           )}
                         </div>
                       </div>
-                    ))}
-                  </div>
-                </div>
-              )
-            })}
-          </div>
+            ))}
+          </MesesColapsaveis>
         )}
       </div>
 

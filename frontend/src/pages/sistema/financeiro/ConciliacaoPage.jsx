@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { inputStyle, Spinner, Vazio, formatMoeda } from '../../../components/sistema/FinanceiroTable'
 import { financeiroApi } from '../../../services/financeiroApi'
+import { MesesColapsaveis, agruparPorMes } from '../../../components/sistema/MesesColapsaveis'
 
 // ── helpers de badge ──────────────────────────────────────────────────────────
 
@@ -42,6 +43,18 @@ const badgeTipo = (tipo) => (
 
 const ABAS = ['historico', 'pendentes', 'padroes']
 const ABA_LABEL = { historico: 'Histórico', pendentes: 'Pendentes', padroes: 'Padrões Seguros' }
+
+// A lista de conciliações é paginada de 20 em 20 na API; o histórico mostra todas.
+async function listarTodasConciliacoes() {
+  const todas = []
+  for (let page = 1; page <= 100; page++) {
+    const { data } = await financeiroApi.listarConciliacoes({ page })
+    if (!data.results) return data
+    todas.push(...data.results)
+    if (!data.next) break
+  }
+  return todas
+}
 
 // ── componente principal ──────────────────────────────────────────────────────
 
@@ -88,10 +101,10 @@ export default function ConciliacaoPage() {
   const carregar = useCallback(() => {
     setCarregando(true)
     Promise.all([
-      financeiroApi.listarConciliacoes(),
+      listarTodasConciliacoes(),
       financeiroApi.listarContas(),
     ]).then(([r, c]) => {
-      setLista(r.data.results ?? r.data)
+      setLista(r)
       setContas(c.data.results ?? c.data)
     }).catch(() => {}).finally(() => setCarregando(false))
   }, [])
@@ -289,41 +302,54 @@ export default function ConciliacaoPage() {
   )
 
   const renderHistorico = () => (
-    <div style={{ display: 'grid', gridTemplateColumns: selecionada ? '340px 1fr' : '1fr', gap: 20 }}>
-      {/* Lista histórico */}
-      <div style={cardStyle}>
-        <div style={headerCardStyle}>
-          <span style={{ fontSize: 11, color: '#a78bca', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Histórico</span>
-        </div>
-        {carregando ? <Spinner /> : lista.length === 0 ? <Vazio /> : (
-          lista.map(c => (
-            <div
-              key={c.id}
-              onClick={() => abrirDetalhe(c.id)}
-              style={{
-                padding: '12px 16px',
-                borderBottom: '1px solid rgba(255,255,255,0.05)',
-                cursor: 'pointer',
-                background: selecionada === c.id ? 'rgba(124,58,237,0.12)' : 'transparent',
-                borderLeft: selecionada === c.id ? '3px solid #7c3aed' : '3px solid transparent',
-                transition: 'background 0.15s',
-              }}
-              onMouseEnter={e => { if (selecionada !== c.id) e.currentTarget.style.background = 'rgba(255,255,255,0.03)' }}
-              onMouseLeave={e => { if (selecionada !== c.id) e.currentTarget.style.background = 'transparent' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                <span style={{ fontSize: 13, fontWeight: 600, color: '#f1f5f9' }}>{c.conta_nome}</span>
-                {badge(c.status)}
-              </div>
-              <div style={{ fontSize: 12, color: '#a78bca' }}>
-                {c.periodo ? new Date(c.periodo + 'T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }) : ''}
-              </div>
-              {c.divergencias > 0 && (
-                <div style={{ fontSize: 11, color: '#f87171', marginTop: 2 }}>
-                  {c.divergencias} divergência{c.divergencias !== 1 ? 's' : ''}
+    <div style={{ display: 'grid', gridTemplateColumns: selecionada ? 'minmax(0, 340px) minmax(0, 1fr)' : 'minmax(0, 1fr)', gap: 20 }}>
+      {/* Lista histórico: mês de referência do extrato, mais recente primeiro */}
+      <div style={{ minWidth: 0 }}>
+        {carregando ? <Spinner /> : lista.length === 0 ? <div style={cardStyle}><Vazio /></div> : (
+          <MesesColapsaveis
+            meses={agruparPorMes(lista, 'periodo', 'desc')}
+            resumo={itens => {
+              // vale o processamento mais recente de cada conta (a lista vem por processado_em desc)
+              const ultimos = Object.values(itens.reduce((acc, c) => (acc[c.conta] ??= c, acc), {}))
+              const comDiv = ultimos.filter(c => c.divergencias > 0).length
+              return (
+                <>
+                  <span style={{ color: '#a78bca', fontWeight: 600 }}>{ultimos.length} {ultimos.length === 1 ? 'conta' : 'contas'}</span>
+                  {comDiv > 0
+                    ? <span style={{ color: '#fbbf24' }}>⚠ {comDiv} com divergência</span>
+                    : <span style={{ color: '#10b981' }}>✓ ok</span>}
+                </>
+              )
+            }}>
+            {itens => itens.map(c => (
+              <div
+                key={c.id}
+                onClick={() => abrirDetalhe(c.id)}
+                style={{
+                  padding: '10px 20px',
+                  borderTop: '1px solid rgba(255,255,255,0.05)',
+                  cursor: 'pointer',
+                  background: selecionada === c.id ? 'rgba(124,58,237,0.12)' : 'transparent',
+                  borderLeft: selecionada === c.id ? '3px solid #7c3aed' : '3px solid transparent',
+                  transition: 'background 0.15s',
+                }}
+                onMouseEnter={e => { if (selecionada !== c.id) e.currentTarget.style.background = 'rgba(255,255,255,0.03)' }}
+                onMouseLeave={e => { if (selecionada !== c.id) e.currentTarget.style.background = 'transparent' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                  <span style={{ fontSize: 13, fontWeight: 600, color: '#f1f5f9' }}>{c.conta_nome}</span>
+                  {badge(c.status)}
                 </div>
-              )}
-            </div>
-          ))
+                <div style={{ fontSize: 11, color: '#6b6b8a' }}>
+                  processado em {c.processado_em ? new Date(c.processado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}
+                </div>
+                {c.divergencias > 0 && (
+                  <div style={{ fontSize: 11, color: '#f87171', marginTop: 2 }}>
+                    {c.divergencias} divergência{c.divergencias !== 1 ? 's' : ''}
+                  </div>
+                )}
+              </div>
+            ))}
+          </MesesColapsaveis>
         )}
       </div>
 

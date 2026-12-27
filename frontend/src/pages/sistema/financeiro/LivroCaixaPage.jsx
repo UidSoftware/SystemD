@@ -1,10 +1,10 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { FinanceiroTable, inputStyle, Spinner, Vazio, ModalBase, BotoesModal, formatMoeda, formatData, BotaoPdf, Paginacao, paginar } from '../../../components/sistema/FinanceiroTable'
+import { inputStyle, Spinner, Vazio, ModalBase, BotoesModal, formatMoeda, formatData, BotaoPdf } from '../../../components/sistema/FinanceiroTable'
+import { MesesColapsaveis, agruparPorMes } from '../../../components/sistema/MesesColapsaveis'
 import { financeiroApi } from '../../../services/financeiroApi'
 import { useAuth } from '../../../contexts/AuthContext'
 
 const TIPO_COR   = { ENTRADA: '#10b981', SAIDA: '#FF0000' }
-const POR_PAGINA = 50
 const ORIGEM_CFG = { APORTE: '#063BF8', RECEITA: '#10b981', DESPESA: '#f59e0b', MANUAL: '#6b7280', TRANSFER: '#a78bca', ESTORNO: '#a78bca' }
 
 export default function LivroCaixaPage() {
@@ -19,7 +19,6 @@ export default function LivroCaixaPage() {
   const [modalEstorno, setModalEstorno] = useState(null)
   const [motivo, setMotivo] = useState('')
   const [salvando, setSalvando] = useState(false)
-  const [pagina, setPagina] = useState(1)
   const requestIdRef = useRef(0)
 
   const carregar = useCallback(() => {
@@ -38,7 +37,6 @@ export default function LivroCaixaPage() {
       // sobrescreve o filtro atual selecionado na tela.
       if (requestId !== requestIdRef.current) return
       setLancamentos(r.data.results ?? r.data)
-      setPagina(1)
       setTotais(t.data)
     }).catch(() => {}).finally(() => {
       if (requestId === requestIdRef.current) setCarregando(false)
@@ -60,51 +58,42 @@ export default function LivroCaixaPage() {
     } catch { } finally { setSalvando(false) }
   }
 
-  const colunas = [
-    { key: 'data', label: 'Data', render: r => formatData(r.data), muted: true },
-    { key: 'descricao', label: 'Histórico', render: r => (
-      <span style={{ opacity: r.estornado ? 0.45 : 1 }}>
-        {r.descricao}
-        {r.estornado && (
-          <span style={{ marginLeft: 8, fontSize: 10, background: 'rgba(167,139,202,0.2)', color: '#a78bca', borderRadius: 4, padding: '1px 5px' }}>
-            Estornado
-          </span>
+  // Mês mais recente primeiro; estornado aparece apagado e fica fora dos totais do mês (igual ao Fluxo de Caixa).
+  const meses = agruparPorMes(lancamentos, 'data', 'desc')
+  const somaTipo = (itens, tipo) => itens.reduce((acc, l) => acc + (!l.estornado && l.tipo === tipo ? parseFloat(l.valor) : 0), 0)
+  const badge = (texto, cor) => (
+    <span style={{ fontSize: 10, background: cor + '22', color: cor, borderRadius: 6, padding: '1px 6px' }}>{texto}</span>
+  )
+
+  const linha = (r) => (
+    <div key={r.id} style={{ padding: '10px 20px', borderTop: '1px solid rgba(255,255,255,0.05)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+      <div style={{ minWidth: 0, flex: 1, opacity: r.estornado ? 0.45 : 1 }}>
+        <div style={{ color: '#f1f5f9', fontSize: 13, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={r.descricao}>
+          {r.descricao}
+        </div>
+        <div style={{ display: 'flex', gap: 8, marginTop: 4, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span style={{ color: '#6b6b8a', fontSize: 11 }}>{formatData(r.data)}</span>
+          {badge(r.origem, ORIGEM_CFG[r.origem] || '#6b7280')}
+          {r.conta_nome && <span style={{ color: '#a78bca', fontSize: 11 }}>{r.conta_nome}</span>}
+          {r.estornado && badge('Estornado', '#a78bca')}
+          {r.origem === 'ESTORNO' && badge('Estorno', '#10b981')}
+        </div>
+      </div>
+      <div style={{ textAlign: 'right', flexShrink: 0 }}>
+        <div style={{ color: TIPO_COR[r.tipo], fontWeight: 700, fontSize: 14, opacity: r.estornado ? 0.45 : 1 }}>
+          {r.tipo === 'SAIDA' ? '- ' : '+ '}{formatMoeda(r.valor)}
+        </div>
+        <div style={{ color: '#6b6b8a', fontSize: 11, marginTop: 2, opacity: r.estornado ? 0.45 : 1 }}>saldo {formatMoeda(r.saldo_atual)}</div>
+        {isAdmin && !r.estornado && (
+          <button
+            style={{ marginTop: 6, background: 'rgba(248,113,113,0.15)', color: '#f87171', border: 'none', borderRadius: 8, padding: '4px 10px', fontSize: 12, cursor: 'pointer' }}
+            onClick={() => { setModalEstorno(r); setMotivo('') }}>
+            ↩️ Estornar
+          </button>
         )}
-        {r.origem === 'ESTORNO' && (
-          <span style={{ marginLeft: 8, fontSize: 10, background: 'rgba(16,185,129,0.15)', color: '#10b981', borderRadius: 4, padding: '1px 5px' }}>
-            Estorno
-          </span>
-        )}
-      </span>
-    )},
-    { key: 'origem', label: 'Origem', render: r => (
-      <span style={{ fontSize: 11, background: (ORIGEM_CFG[r.origem] || '#6b7280') + '22', color: ORIGEM_CFG[r.origem] || '#6b7280', borderRadius: 6, padding: '2px 7px' }}>
-        {r.origem}
-      </span>
-    )},
-    { key: 'tipo', label: 'Tipo', render: r => (
-      <span style={{ fontSize: 11, background: TIPO_COR[r.tipo] + '22', color: TIPO_COR[r.tipo], borderRadius: 6, padding: '2px 7px' }}>
-        {r.tipo === 'ENTRADA' ? 'Entrada' : 'Saída'}
-      </span>
-    )},
-    { key: 'valor', label: 'Valor', render: r => (
-      <span style={{ color: r.tipo === 'ENTRADA' ? '#10b981' : '#FF0000', fontWeight: 600, opacity: r.estornado ? 0.45 : 1 }}>
-        {r.tipo === 'SAIDA' ? '- ' : '+ '}{formatMoeda(r.valor)}
-      </span>
-    )},
-    { key: 'saldo_atual', label: 'Saldo', render: r => <span style={{ opacity: r.estornado ? 0.45 : 1 }}>{formatMoeda(r.saldo_atual)}</span>, muted: true },
-    { key: 'conta_nome', label: 'Conta', render: r => r.conta_nome || '—', muted: true },
-    ...(isAdmin ? [{
-      key: '_acoes', label: 'Ações',
-      render: r => !r.estornado ? (
-        <button
-          style={{ background: 'rgba(248,113,113,0.15)', color: '#f87171', border: 'none', borderRadius: 8, padding: '5px 10px', fontSize: 12, cursor: 'pointer' }}
-          onClick={() => { setModalEstorno(r); setMotivo('') }}>
-          ↩️ Estornar
-        </button>
-      ) : null
-    }] : []),
-  ]
+      </div>
+    </div>
+  )
 
   return (
     <>
@@ -117,7 +106,7 @@ export default function LivroCaixaPage() {
         </div>
 
         {totais && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, marginBottom: 24 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 16, marginBottom: 24 }}>
             {[
               { label: 'Total Entradas', valor: totais.total_entradas, cor: '#10b981' },
               { label: 'Total Saídas',   valor: totais.total_saidas,   cor: '#FF0000' },
@@ -152,11 +141,17 @@ export default function LivroCaixaPage() {
           </select>
         </div>
 
-        {carregando ? <Spinner /> : lancamentos.length === 0 ? <Vazio /> : (
-          <>
-            <FinanceiroTable colunas={colunas} dados={paginar(lancamentos, pagina, POR_PAGINA)} />
-            <Paginacao pagina={pagina} total={lancamentos.length} porPagina={POR_PAGINA} onChange={setPagina} />
-          </>
+        {carregando ? <Spinner /> : meses.length === 0 ? <Vazio /> : (
+          <MesesColapsaveis
+            meses={meses}
+            resumo={itens => (
+              <>
+                <span style={{ color: '#10b981' }}>+ {formatMoeda(somaTipo(itens, 'ENTRADA'))}</span>
+                <span style={{ color: '#f87171' }}>- {formatMoeda(somaTipo(itens, 'SAIDA'))}</span>
+              </>
+            )}>
+            {itens => itens.map(linha)}
+          </MesesColapsaveis>
         )}
       </div>
 

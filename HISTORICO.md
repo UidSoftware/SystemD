@@ -2,6 +2,16 @@
 
 Registro do que foi feito (o CLAUDE.md guarda só regra viva). Entradas antigas estão no próprio CLAUDE.md, seções datadas.
 
+## 26/12/2026 — Aportes no padrão de cards
+
+Mudança direta autorizada pelo Luiz em 26/12/2026 (fora da esteira).
+
+- Aba Aportes saiu da tabela para o padrão de Contas a Pagar/Receber: card por mês (mais recente primeiro, é histórico) com total do mês, total geral no topo, filtro por tipo e busca, campo Observações no formulário.
+- Bug: a lista mostrava só os 20 primeiros (API pagina de 20; produção tem 23). Agora busca todas as páginas.
+- Bug: data padrão do novo aporte vinha em UTC (depois das 21h em Brasília caía no dia seguinte). Agora usa a data local. O mesmo `toISOString().slice(0,10)` existe em outras 8 telas (pendência).
+- Botões Novo/Editar só para ADMIN (o backend já só aceitava escrita do ADMIN; os outros perfis viam o botão e tomavam 403).
+- Validação: `vite build`; Chromium 1366 e 375 com 25 aportes (2 páginas) e fuso de Brasília: 13/13; regressão do Planejado x Realizado 28/28.
+
 ## 26/12/2026 — Planejado x Realizado: aviso "Tudo salvo"
 
 Mudança direta autorizada pelo Luiz em 26/12/2026 (fora da esteira).
